@@ -1,0 +1,7 @@
+Current Yield Percentile : 현재 배당 수익률이 과거 배당수익률의 몇 퍼센트보다 높게 위치해 있는지 확인
+Yield Spread : 현재 배당수익률과 현재 채권 수익률간의 차이 (배당수익률 - 채권수익률)
+Special Dividend Occurrences : 급격한 증가로 판단된 특별 배당 발생 횟수
+Fair Value (DDM) : DDM 기반 적정 주가
+Safety Margin L1 : 성장률을 0%로 가정했을 때의 적정 주가 
+Safety Margin L2 : 성장률 0% + 종목이 10년뒤에 가격이 떨어진다고 가정했을 때의 적정 주가 
+Upside Potential : 적정가치 - 현재 주가 
