@@ -89,13 +89,17 @@ class DividendAnalysis:
                 self._dividend, self._price = self.get_data()
 
     def _load_from_yfinance(self):
-        """Load dividend and price data from yfinance (with HDF5 fallback for KR dividends)."""
+        """Load dividend and price data from yfinance (with HDF5 fallback if yfinance has no dividends)."""
         from yahoo_finance import fetch_yfinance_data, fetch_dividend_from_hdf5
 
         dividend_df, price_df = fetch_yfinance_data(self.ticker)
 
-        if dividend_df is None:  # Korean stock: yfinance dividends unreliable
-            dividend_df = fetch_dividend_from_hdf5(self.ticker, self.dividend_path)
+        if dividend_df is None:
+            # yfinance returned no dividends — try HDF5 fallback
+            try:
+                dividend_df = fetch_dividend_from_hdf5(self.ticker, self.dividend_path)
+            except Exception:
+                raise ValueError(f"No dividend data available for '{self.ticker}'. This stock may not pay dividends.")
 
         self._dividend = dividend_df
         self._price = price_df
@@ -685,7 +689,7 @@ class DividendAnalysis:
         future_dividends = initial_dividend * growth_factors
         discount_factors = np.power(1 + config.demand_return, np.arange(1, config.years + 1))
         present_values = future_dividends / discount_factors
-        terminal_value = float(self.price.iloc[-1]) * (1 - config.cost_discount_rate)
+        terminal_value = float(self.price.iloc[-1, 0]) * (1 - config.cost_discount_rate)
         future_dividends[-1] += terminal_value
         present_values[-1] = future_dividends[-1] / discount_factors[-1]
 

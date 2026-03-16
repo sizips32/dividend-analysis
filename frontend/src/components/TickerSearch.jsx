@@ -20,7 +20,7 @@ export default function TickerSearch({ onSearch, loading }) {
           type="text"
           value={ticker}
           onChange={(e) => setTicker(e.target.value)}
-          placeholder="Enter ticker (e.g. AAPL, MSFT)"
+          placeholder="Ticker (e.g. AAPL, 005930.KS)"
           disabled={loading}
         />
       </div>

@@ -7,6 +7,8 @@ using yfinance as the primary data source.
 Run: uvicorn api:app --host 127.0.0.1 --port 8000 --reload
 """
 import io
+import math
+import os
 import sys
 from contextlib import redirect_stdout
 from typing import List, Literal, Optional
@@ -36,7 +38,7 @@ app.add_middleware(
 
 # --- Pydantic Models --- #
 
-DIVIDEND_PATH = 'dividends.h5'
+DIVIDEND_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'dividends.h5')
 
 class AnalyzeRequest(BaseModel):
     ticker: str = Field(..., examples=["AAPL"], description="Stock ticker symbol")
@@ -188,7 +190,7 @@ def analyze(req: AnalyzeRequest):
 
         with redirect_stdout(io.StringIO()):
             data = da._prepare_tearsheet_data(ddm_config=config)
-            yearly_df = da.get_yearly_dividends(display_option=False)
+            yearly_df = da.yearly_dividend
             growth_df = da.summarize_growth_estimates(display_option=False)
             treasury_df = da.treasury_rate
 
@@ -226,7 +228,7 @@ def analyze(req: AnalyzeRequest):
                 year=int(year_idx),
                 dividend_sum=float(row['dividend sum']),
                 dividend_count=float(row['dividend count']),
-                growth_rate=float(growth_val) if growth_val is not None and str(growth_val) != 'nan' else None,
+                growth_rate=float(growth_val) if growth_val is not None and math.isfinite(growth_val) else None,
             ))
 
         # Build growth estimate records
@@ -274,7 +276,13 @@ def analyze(req: AnalyzeRequest):
         )
 
     except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        msg = str(e)
+        if 'possibly delisted' in msg or 'No price data' in msg:
+            msg = (
+                f"Ticker '{req.ticker}' not found. "
+                "For Korean stocks, use Yahoo Finance format: e.g. 005930.KS (KOSPI), 035720.KQ (KOSDAQ)"
+            )
+        raise HTTPException(status_code=400, detail=msg)
     except Exception:
         raise HTTPException(status_code=500, detail="Analysis failed. Please check the ticker symbol and try again.")
 

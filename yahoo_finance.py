@@ -4,6 +4,8 @@ Yahoo Finance data fetcher for DividendAnalysis integration.
 Provides dividend and price data in the exact format expected by DividendAnalysis.get_data():
 - dividend_df: DataFrame(index=DatetimeIndex(name='date'), columns=['dividend'])
 - price_df: DataFrame(index=DatetimeIndex(name='date'), columns=['Close'])
+
+Supports both US and KR stocks via yfinance, with HDF5 fallback for KR dividends.
 """
 from typing import Optional, Tuple
 
@@ -22,14 +24,15 @@ def fetch_yfinance_data(ticker: str) -> Tuple[Optional[pd.DataFrame], pd.DataFra
     """
     Fetch dividend and price data from yfinance.
 
-    For US stocks: returns both dividend and price data.
-    For KR stocks: returns price data only (dividend=None, caller should use HDF5 fallback).
+    Supports both US and KR stocks. For KR stocks, yfinance now provides
+    reliable dividend data. Returns dividend_df=None only if the stock
+    has no dividend history (e.g., growth stocks).
 
     Args:
         ticker: Stock ticker symbol (e.g., 'AAPL', '005930.KS')
 
     Returns:
-        (dividend_df, price_df) where dividend_df may be None for Korean stocks.
+        (dividend_df, price_df) where dividend_df may be None if stock pays no dividends.
 
     Raises:
         ValueError: If ticker not found or no data available.
@@ -46,23 +49,18 @@ def fetch_yfinance_data(ticker: str) -> Tuple[Optional[pd.DataFrame], pd.DataFra
     price_df = history[['Close']].copy()
     price_df.index = _normalize_index(price_df.index)
     price_df.index.name = 'date'
-    price_df.sort_index(inplace=True)
+    price_df = price_df.sort_index()
 
-    # Extract dividend data
-    market = detect_market(ticker)
+    # Extract dividend data (works for both US and KR stocks)
+    dividends = yf_ticker.dividends
     dividend_df = None
 
-    if market == 'US':
-        dividends = yf_ticker.dividends
-
-        if dividends.empty:
-            raise ValueError(f"No dividend data found for ticker '{ticker}'")
-
+    if not dividends.empty:
         dividend_df = dividends.to_frame(name='dividend')
         dividend_df = dividend_df[dividend_df['dividend'] > 0]
         dividend_df.index = _normalize_index(dividend_df.index)
         dividend_df.index.name = 'date'
-        dividend_df.sort_index(inplace=True)
+        dividend_df = dividend_df.sort_index()
 
     return dividend_df, price_df
 
@@ -97,7 +95,7 @@ def fetch_dividend_from_hdf5(ticker: str, hdf5_path: str) -> pd.DataFrame:
 
     ticker_dividend.index = pd.to_datetime(ticker_dividend.index)
     ticker_dividend.index.name = 'date'
-    ticker_dividend.sort_index(inplace=True)
+    ticker_dividend = ticker_dividend.sort_index()
 
     return ticker_dividend
 
