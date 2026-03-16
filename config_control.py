@@ -19,10 +19,15 @@ class DDMConfig:
     cost_discount_rate: float = 0.0
     demand_return: float = 0.05
 
+    def __post_init__(self):
+        self.validate()
+
     def to_dict(self):
         return asdict(self)
 
     def validate(self):
+        if self.demand_return <= 0:
+            raise ValueError("demand_return must be greater than 0")
         if self.g_strategy == 'two_stage' and self.switch_year1 >= self.years:
             raise ValueError("switch_year1 must be less than years")
         if self.g_strategy == 'three_stage':

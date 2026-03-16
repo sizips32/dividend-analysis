@@ -18,7 +18,7 @@ start() {
   else
     # 백엔드 시작
     cd "$DIR"
-    uvicorn api:app --host 0.0.0.0 --port "$BACKEND_PORT" > "$PID_DIR/backend.log" 2>&1 &
+    uvicorn api:app --host 127.0.0.1 --port "$BACKEND_PORT" > "$PID_DIR/backend.log" 2>&1 &
     echo $! > "$PID_DIR/backend.pid"
     echo "  Backend started on http://localhost:$BACKEND_PORT (PID $!)"
   fi

@@ -18,7 +18,7 @@ export default function GrowthHistoryChart({ yearlyDividends, ddmResult }) {
     .filter((d) => d.growth_rate != null)
     .map((d) => ({ ...d, type: 'history' }))
 
-  const projectionData = ddmResult
+  const projectionData = ddmResult?.growth_schedule
     ? ddmResult.growth_schedule.map((g, i) => ({
         year: currentYear + i + 1,
         growth_rate: g,

@@ -35,7 +35,7 @@ class HDF5StoreManager:
         self.complevel = complevel # 압축 수준 (0-9) (숫자가 높을수록 압축률이 좋지만 저장/읽기 속도는 느림)
         self.complib = complib # 압축 알고리즘 ('blosc', 'zlib', 등) (blosc 가 가장 빠르고 고성능 )
             
-    def change_column_type(self, df, exclude_columns=[]):
+    def change_column_type(self, df, exclude_columns=None):
         """
         object 타입 컬럼에 문자열, 숫자, NaN 등이 섞여 있으면 HDFStore.put() 시 직렬화 에러 발생할 수 있음!
         이를 방지하기 위해 숫자로 변환 가능한 object 컬럼은 numeric value로, 아닌 경우는 문자열(object)로 변환해주는 함수! 
@@ -44,8 +44,11 @@ class HDF5StoreManager:
                 └─> 대부분 NaN? → 문자열로 되돌림
                 └─> 아니면 float64 유지
         """
-        for col in df.select_dtypes(include=['object']).columns: # object 타입 컬럼만 골라서 반복 
-            if col in exclude_columns: # 변환 제외할 컬럼은 제외하기 
+        if exclude_columns is None:
+            exclude_columns = []
+        df = df.copy()
+        for col in df.select_dtypes(include=['object']).columns: # object 타입 컬럼만 골라서 반복
+            if col in exclude_columns: # 변환 제외할 컬럼은 제외하기
                 print(f"⏭️ Column '{col}' skipped (excluded)")
                 continue
             try:
@@ -66,7 +69,7 @@ class HDF5StoreManager:
 
         return df
     
-    def optimize_dataframe(self, df: pd.DataFrame, exclude_columns=[]) -> pd.DataFrame:
+    def optimize_dataframe(self, df: pd.DataFrame, exclude_columns=None) -> pd.DataFrame:
         """
         메모리 최적화를 위해 다음 처리 진행:
         1. NaN 비율이 99% 이상인 컬럼은 제거
@@ -79,6 +82,9 @@ class HDF5StoreManager:
         # 그래서 최적화 과정에서 카테고리값으로의 변환은 X  
         """
             
+        if exclude_columns is None:
+            exclude_columns = []
+        df = df.copy()
         before_mem = df.memory_usage(deep=True).sum() / 1024**2  # MB 기준
         print(f"📦 Before optimization: {before_mem:.2f} MB")
         
@@ -111,7 +117,7 @@ class HDF5StoreManager:
 
         # 삭제 대상 컬럼 제거
         if drop_cols:
-            df.drop(columns=drop_cols, inplace=True)
+            df = df.drop(columns=drop_cols)
 
         after_mem = df.memory_usage(deep=True).sum() / 1024**2
         reduction = before_mem - after_mem
@@ -150,7 +156,7 @@ class HDF5StoreManager:
             print(f"❌ Error reading {key}: {e}")
             return None
         
-    def write(self, key, df, overwrite=True, exclude_columns=[]):
+    def write(self, key, df, overwrite=True, exclude_columns=None):
         """
         데이터 저장 (덮어쓰기 포함) (에러 발생 시 object 컬럼 정제 후 재시도)
         :param key: HDF5 파일 내에서의 경로(이름)

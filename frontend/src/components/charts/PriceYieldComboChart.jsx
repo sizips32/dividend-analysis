@@ -3,21 +3,28 @@ import {
   Tooltip, ResponsiveContainer, ReferenceLine,
 } from 'recharts'
 
-function CustomTooltip({ active, payload, label }) {
+function currencySymbol(currency) {
+  return currency === 'KRW' ? '\u20A9' : '$'
+}
+
+function CustomTooltip({ active, payload, label, currency }) {
   if (!active || !payload?.length) return null
+  const sym = currencySymbol(currency)
   return (
     <div className="chart-tooltip">
       <p className="tooltip-label">{label}</p>
       {payload.map((p) => (
         <p key={p.dataKey} style={{ color: p.color }}>
-          {p.name}: {p.dataKey === 'price' ? `$${p.value.toFixed(2)}` : `${(p.value * 100).toFixed(2)}%`}
+          {p.name}: {p.dataKey === 'price' ? `${sym}${p.value.toFixed(2)}` : `${(p.value * 100).toFixed(2)}%`}
         </p>
       ))}
     </div>
   )
 }
 
-export default function PriceYieldComboChart({ series, fairValue, safetyLv1, safetyLv2 }) {
+export default function PriceYieldComboChart({ series, fairValue, safetyLv1, safetyLv2, currency = 'USD' }) {
+  const sym = currencySymbol(currency)
+
   return (
     <div className="chart-container">
       <h3 className="chart-title">Price & Dividend Yield</h3>
@@ -29,13 +36,13 @@ export default function PriceYieldComboChart({ series, fairValue, safetyLv1, saf
             tick={{ fill: 'var(--text-secondary)', fontSize: 10 }}
             axisLine={{ stroke: 'var(--border)' }}
             tickFormatter={(d) => d.slice(0, 7)}
-            interval={Math.floor(series.length / 8)}
+            interval={Math.max(1, Math.floor(series.length / 8))}
           />
           <YAxis
             yAxisId="price"
             tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
             axisLine={{ stroke: 'var(--border)' }}
-            tickFormatter={(v) => `$${v.toFixed(0)}`}
+            tickFormatter={(v) => `${sym}${v.toFixed(0)}`}
           />
           <YAxis
             yAxisId="yield"
@@ -44,7 +51,7 @@ export default function PriceYieldComboChart({ series, fairValue, safetyLv1, saf
             axisLine={{ stroke: 'var(--border)' }}
             tickFormatter={(v) => `${(v * 100).toFixed(1)}%`}
           />
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip content={<CustomTooltip currency={currency} />} />
 
           <Area
             yAxisId="yield"
@@ -69,7 +76,7 @@ export default function PriceYieldComboChart({ series, fairValue, safetyLv1, saf
               y={fairValue}
               stroke="#00d97e"
               strokeDasharray="5 5"
-              label={{ value: `Fair: $${fairValue.toFixed(0)}`, fill: '#00d97e', fontSize: 10, position: 'right' }}
+              label={{ value: `Fair: ${sym}${fairValue.toFixed(0)}`, fill: '#00d97e', fontSize: 10, position: 'right' }}
             />
           )}
           {safetyLv1 && (

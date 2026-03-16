@@ -1,4 +1,4 @@
-import { TrendingUp, TrendingDown, DollarSign, Target, Percent, BarChart3 } from 'lucide-react'
+import { DollarSign, Target, Percent, BarChart3 } from 'lucide-react'
 
 function formatCurrency(value, currency) {
   const symbol = currency === 'KRW' ? '\u20A9' : '$'
@@ -27,7 +27,7 @@ function Card({ label, value, sub, icon: Icon, trend }) {
 export default function SummaryCards({ data, ddmResult }) {
   const fairValue = ddmResult?.fair_value ?? data.fair_value
   const irr = ddmResult?.irr ?? data.irr
-  const upside = fairValue / data.current_price - 1
+  const upside = data.current_price > 0 ? fairValue / data.current_price - 1 : 0
 
   return (
     <div className="summary-cards">

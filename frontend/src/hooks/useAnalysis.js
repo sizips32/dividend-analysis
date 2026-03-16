@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { analyzeStock, runDDM } from '../api'
 
 export function useAnalysis() {
@@ -6,20 +6,26 @@ export function useAnalysis() {
   const [ddmResult, setDdmResult] = useState(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const abortRef = useRef(null)
 
   const analyze = useCallback(async (ticker) => {
+    if (abortRef.current) abortRef.current.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+
     setLoading(true)
     setError(null)
     setDdmResult(null)
     try {
-      const result = await analyzeStock(ticker)
-      setData(result)
+      const result = await analyzeStock(ticker, { signal: controller.signal })
+      if (!controller.signal.aborted) setData(result)
     } catch (err) {
+      if (err.name === 'CanceledError' || controller.signal.aborted) return
       const message = err.response?.data?.detail ?? err.message
       setError(message)
       setData(null)
     } finally {
-      setLoading(false)
+      if (!controller.signal.aborted) setLoading(false)
     }
   }, [])
 

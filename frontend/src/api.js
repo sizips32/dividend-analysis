@@ -7,13 +7,13 @@ const client = axios.create({
 })
 
 export async function analyzeStock(ticker, options = {}) {
+  const { signal, ...rest } = options
   const { data } = await client.post('/analyze', {
     ticker,
     data_source: 'yfinance',
-    growth_rate: options.growthRate ?? 0.05,
-    update_method: options.updateMethod ?? 'pass',
-    ...options,
-  })
+    growth_rate: rest.growthRate ?? 0.05,
+    update_method: rest.updateMethod ?? 'pass',
+  }, { signal })
   return data
 }
 

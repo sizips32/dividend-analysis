@@ -25,6 +25,9 @@ export default function DDMConfigPanel({ ticker, onRecalculate, loading }) {
   }
 
   const handleSubmit = () => {
+    if (config.demand_return <= 0) return
+    if (config.g_strategy === 'three_stage' && config.switch_year2 <= config.switch_year1) return
+    if (config.years < 1) return
     onRecalculate(ticker, config)
   }
 
@@ -78,7 +81,8 @@ export default function DDMConfigPanel({ ticker, onRecalculate, loading }) {
                 type="number"
                 step="0.01"
                 value={config.demand_return}
-                onChange={(e) => updateField('demand_return', parseFloat(e.target.value) || 0.05)}
+                min="0.01"
+                onChange={(e) => updateField('demand_return', Math.max(0.01, parseFloat(e.target.value) || 0.05))}
               />
             </label>
 

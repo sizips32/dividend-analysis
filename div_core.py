@@ -42,8 +42,7 @@ class DividendAnalysis:
         # Set Currency symbol
         self.currency_symbol = "₩" if self.classify_market() == "KR" else "$"
         self.currency_unit = "KRW" if self.classify_market() == "KR" else "USD"
-        self.charts._config['currency_symbol'] = self.currency_symbol
-        self.charts._config['currency_unit'] = self.currency_unit
+        self.charts._config = {**self.charts._config, 'currency_symbol': self.currency_symbol, 'currency_unit': self.currency_unit}
 
         # Initiate User Prompt (only in interactive mode)
         if auto_init:
@@ -130,13 +129,14 @@ class DividendAnalysis:
                 price_table = HDF5StoreManager(self.price_path).read('stocks/US')
                 ticker_price = price_table.loc[self.ticker]
                 if 'close' in ticker_price.columns:
-                    ticker_price.rename(columns={'close' : 'Close'}, inplace=True)
+                    ticker_price = ticker_price.rename(columns={'close' : 'Close'})
                 ticker_price = ticker_price[['Close']]
                 
             # Change index type and sort index 
-            for df in [ticker_dividend, ticker_price]:
-                df.index = pd.to_datetime(df.index)
-                df.sort_index(inplace=True)
+            ticker_dividend.index = pd.to_datetime(ticker_dividend.index)
+            ticker_dividend = ticker_dividend.sort_index()
+            ticker_price.index = pd.to_datetime(ticker_price.index)
+            ticker_price = ticker_price.sort_index()
             
             return ticker_dividend, ticker_price
     
@@ -540,7 +540,7 @@ class DividendAnalysis:
         # Step 4: Fill missing dividend values using forward fill
         # (assumes future dividend payouts not yet known; use most recent available)
         merged_df['dividend sum'] = merged_df['dividend sum'].ffill()
-        merged_df.dropna(inplace=True)  # Drop any rows still missing after forward fill
+        merged_df = merged_df.dropna()  # Drop any rows still missing after forward fill
         
         # Step 5: Calculate dividend yield
         merged_df['dividend yield'] = merged_df['dividend sum'] / merged_df['Close']
@@ -603,31 +603,33 @@ class DividendAnalysis:
             manual_value (Optional[float]): Manually provided dividend value (used only with 'manual' method).
             n_years (int): Number of recent years to average for estimation (used with 'average' method).
         """
-        latest_year = self.yearly_dividend.index[-1]
+        updated = self.yearly_dividend.copy()
+        latest_year = updated.index[-1]
 
         if method == 'manual':
-            self.yearly_dividend.loc[latest_year, 'dividend sum'] = manual_value
+            updated.loc[latest_year, 'dividend sum'] = manual_value
             print(f"🛠️ 수동 입력값으로 {latest_year}년 배당 총액을 {manual_value:.2f} 로 업데이트했습니다.")
 
         elif method == 'average':
-            target_years = self.yearly_dividend.index[:-1][-n_years:]
-            avg_div = self.yearly_dividend.loc[target_years, 'dividend sum'].mean()
-            self.yearly_dividend.loc[latest_year, 'dividend sum'] = avg_div
+            target_years = updated.index[:-1][-n_years:]
+            avg_div = updated.loc[target_years, 'dividend sum'].mean()
+            updated.loc[latest_year, 'dividend sum'] = avg_div
             print(f"✅ 과거 {n_years}년 평균을 기반으로 {latest_year}년 배당 총액을 {avg_div:.2f} 로 설정했습니다.")
 
         elif method == 'latest':
-            previous_year = self.yearly_dividend.index[-2]
-            previous_dividend = self.yearly_dividend.loc[previous_year, 'dividend sum']
-            self.yearly_dividend.loc[latest_year, 'dividend sum'] = previous_dividend
+            previous_year = updated.index[-2]
+            previous_dividend = updated.loc[previous_year, 'dividend sum']
+            updated.loc[latest_year, 'dividend sum'] = previous_dividend
             print(f"✅ 직전 연도({previous_year})의 배당 총액 {previous_dividend:.2f}를 {latest_year}년 배당 총액으로 설정했습니다.")
 
-        elif method == 'pass': # if update is not needed 
+        elif method == 'pass': # if update is not needed
             pass
 
         self._is_updated = True # Set flag that most recent dividend is updated
-        
+
         # After updating, compute growth rates immediately to use them later in the process
-        self.yearly_dividend['growth rate'] = self.stats.calculate_growth_rates(self.yearly_dividend['dividend sum'])
+        updated['growth rate'] = self.stats.calculate_growth_rates(updated['dividend sum'])
+        self._yearly_dividend = updated
 
     def _calc_ddm_projection(self, config: DDMConfig) -> Dict[str, Union[float, List[float]]]:
         """
@@ -943,7 +945,7 @@ class DividendAnalysis:
             # Add negative initial investment to the front of the cash flow list
             flows = [-current_price] + cash_flows
             return num_finance.irr(flows)
-        except:
+        except Exception:
             # If IRR fails, return a rough estimate using average growth approximation
             return (sum(cash_flows) / current_price) ** (1 / len(cash_flows)) - 1
 

@@ -117,10 +117,12 @@ function MetricSection({ title, rows }) {
 }
 
 function fmt(v) {
+  if (v == null || !isFinite(v)) return '-'
   return `${(v * 100).toFixed(2)}%`
 }
 
 function fmtPrice(v, currency) {
+  if (v == null || !isFinite(v)) return '-'
   const sym = currency === 'KRW' ? '\u20A9' : '$'
   return `${sym}${v.toFixed(2)}`
 }
@@ -147,7 +149,7 @@ export default function MetricsPanel({ data, ddmResult }) {
     ['Fair Value (DDM)', fmtPrice(fairValue, data.currency)],
     ['Safety Margin L1', fmtPrice(data.safety_margin_lv1, data.currency)],
     ['Safety Margin L2', fmtPrice(data.safety_margin_lv2, data.currency)],
-    ['Upside Potential', fmt(fairValue / data.current_price - 1)],
+    ['Upside Potential', fmt(data.current_price > 0 ? fairValue / data.current_price - 1 : 0)],
     ['Expected IRR', fmt(ddmResult?.irr ?? data.irr)],
     ['IRR (Safety L1)', fmt(data.irr_lv1)],
     ['IRR (Safety L2)', fmt(data.irr_lv2)],

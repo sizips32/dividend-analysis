@@ -4,7 +4,7 @@ FastAPI backend for Dividend Analysis.
 Exposes the DividendAnalysis engine as REST endpoints,
 using yfinance as the primary data source.
 
-Run: uvicorn api:app --host 0.0.0.0 --port 8000 --reload
+Run: uvicorn api:app --host 127.0.0.1 --port 8000 --reload
 """
 import io
 import sys
@@ -29,17 +29,18 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173", "http://localhost:3000"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
 )
 
 
 # --- Pydantic Models --- #
 
+DIVIDEND_PATH = 'dividends.h5'
+
 class AnalyzeRequest(BaseModel):
     ticker: str = Field(..., examples=["AAPL"], description="Stock ticker symbol")
     data_source: Literal['yfinance', 'hdf5'] = Field(default='yfinance')
-    dividend_path: str = Field(default='dividends.h5', description="HDF5 path (for hdf5 source or KR fallback)")
     update_method: Literal['manual', 'average', 'latest', 'pass'] = Field(default='pass')
     manual_dividend_value: Optional[float] = Field(default=None)
     n_years_average: int = Field(default=5, ge=1, le=20)
@@ -139,7 +140,7 @@ def _create_analysis(req: AnalyzeRequest) -> DividendAnalysis:
     """Factory: create DividendAnalysis in non-interactive API mode."""
     da = DividendAnalysis(
         ticker=req.ticker,
-        dividend_path=req.dividend_path,
+        dividend_path=DIVIDEND_PATH,
         auto_init=False,
         data_source=req.data_source,
     )
@@ -274,8 +275,8 @@ def analyze(req: AnalyzeRequest):
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+    except Exception:
+        raise HTTPException(status_code=500, detail="Analysis failed. Please check the ticker symbol and try again.")
 
 
 @app.post("/api/ddm", response_model=DDMResponse)
@@ -301,5 +302,5 @@ def ddm_calculation(req: DDMRequest):
 
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"DDM calculation failed: {str(e)}")
+    except Exception:
+        raise HTTPException(status_code=500, detail="DDM calculation failed. Please check the parameters and try again.")

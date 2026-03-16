@@ -28,6 +28,7 @@ function CustomTooltip({ active, payload, label }) {
 }
 
 export default function YieldVsTreasuryChart({ yieldSeries, treasurySeries }) {
+  if (!yieldSeries?.length || !treasurySeries?.length) return null
   const data = mergeByDate(yieldSeries, treasurySeries)
 
   return (
@@ -41,7 +42,7 @@ export default function YieldVsTreasuryChart({ yieldSeries, treasurySeries }) {
             tick={{ fill: 'var(--text-secondary)', fontSize: 10 }}
             axisLine={{ stroke: 'var(--border)' }}
             tickFormatter={(d) => d.slice(0, 7)}
-            interval={Math.floor(data.length / 8)}
+            interval={Math.max(1, Math.floor(data.length / 8))}
           />
           <YAxis
             tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}

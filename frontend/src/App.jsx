@@ -1,3 +1,4 @@
+import { Component } from 'react'
 import './App.css'
 import TickerSearch from './components/TickerSearch'
 import SummaryCards from './components/SummaryCards'
@@ -12,8 +13,32 @@ import ValuationCompareChart from './components/charts/ValuationCompareChart'
 import { useAnalysis } from './hooks/useAnalysis'
 import { BarChart3 } from 'lucide-react'
 
+class ErrorBoundary extends Component {
+  constructor(props) {
+    super(props)
+    this.state = { hasError: false, error: null }
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, error }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="error-banner">
+          <p>Chart rendering error. Please try a different ticker or reload the page.</p>
+          <button onClick={() => this.setState({ hasError: false, error: null })}>Retry</button>
+        </div>
+      )
+    }
+    return this.props.children
+  }
+}
+
 function App() {
   const { data, ddmResult, loading, error, analyze, recalculateDDM } = useAnalysis()
+  const currency = data?.currency ?? 'USD'
 
   return (
     <div className="app">
@@ -49,20 +74,23 @@ function App() {
 
           <div className="main-grid">
             <div className="chart-column">
-              <PriceYieldComboChart
-                series={data.price_yield_series}
-                fairValue={ddmResult?.fair_value ?? data.fair_value}
-                safetyLv1={data.safety_margin_lv1}
-                safetyLv2={data.safety_margin_lv2}
-              />
-              <YieldVsTreasuryChart
-                yieldSeries={data.price_yield_series}
-                treasurySeries={data.treasury_series}
-              />
-              <YieldZScoreChart series={data.price_yield_series} />
-              <DividendHistoryChart yearlyDividends={data.yearly_dividends} ddmResult={ddmResult} />
-              <GrowthHistoryChart yearlyDividends={data.yearly_dividends} ddmResult={ddmResult} />
-              <ValuationCompareChart data={data} ddmResult={ddmResult} />
+              <ErrorBoundary>
+                <PriceYieldComboChart
+                  series={data.price_yield_series}
+                  fairValue={ddmResult?.fair_value ?? data.fair_value}
+                  safetyLv1={data.safety_margin_lv1}
+                  safetyLv2={data.safety_margin_lv2}
+                  currency={currency}
+                />
+                <YieldVsTreasuryChart
+                  yieldSeries={data.price_yield_series}
+                  treasurySeries={data.treasury_series}
+                />
+                <YieldZScoreChart series={data.price_yield_series} />
+                <DividendHistoryChart yearlyDividends={data.yearly_dividends} ddmResult={ddmResult} currency={currency} />
+                <GrowthHistoryChart yearlyDividends={data.yearly_dividends} ddmResult={ddmResult} />
+                <ValuationCompareChart data={data} ddmResult={ddmResult} currency={currency} />
+              </ErrorBoundary>
               <DDMConfigPanel ticker={data.ticker} onRecalculate={recalculateDDM} loading={loading} />
             </div>
             <div className="metrics-column">

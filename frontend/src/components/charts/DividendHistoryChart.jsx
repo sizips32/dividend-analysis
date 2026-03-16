@@ -2,20 +2,26 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 
 const COLORS = { history: '#4dabf7', projection: '#00d97e' }
 
-function CustomTooltip({ active, payload, label }) {
+function currencySymbol(currency) {
+  return currency === 'KRW' ? '\u20A9' : '$'
+}
+
+function CustomTooltip({ active, payload, label, currency }) {
   if (!active || !payload?.length) return null
   const d = payload[0].payload
+  const sym = currencySymbol(currency)
   return (
     <div className="chart-tooltip">
       <p className="tooltip-label">{label}</p>
-      <p>Dividend: ${d.dividend_sum.toFixed(2)}</p>
+      <p>Dividend: {sym}{d.dividend_sum.toFixed(2)}</p>
       <p>Payments: {d.dividend_count}</p>
     </div>
   )
 }
 
-export default function DividendHistoryChart({ yearlyDividends, ddmResult }) {
+export default function DividendHistoryChart({ yearlyDividends, ddmResult, currency = 'USD' }) {
   const currentYear = new Date().getFullYear()
+  const sym = currencySymbol(currency)
 
   const historyData = yearlyDividends.map((d) => ({
     ...d,
@@ -47,9 +53,9 @@ export default function DividendHistoryChart({ yearlyDividends, ddmResult }) {
           <YAxis
             tick={{ fill: 'var(--text-secondary)', fontSize: 11 }}
             axisLine={{ stroke: 'var(--border)' }}
-            tickFormatter={(v) => `$${v.toFixed(1)}`}
+            tickFormatter={(v) => `${sym}${v.toFixed(1)}`}
           />
-          <Tooltip content={<CustomTooltip />} />
+          <Tooltip content={<CustomTooltip currency={currency} />} />
           <Bar dataKey="dividend_sum" radius={[3, 3, 0, 0]}>
             {data.map((entry, i) => (
               <Cell key={i} fill={entry.type === 'projection' ? COLORS.projection : COLORS.history} opacity={entry.type === 'projection' ? 0.7 : 1} />
